@@ -1,0 +1,20 @@
+[package]
+name = "sb_desktop"
+edition.workspace = true
+version.workspace = true
+license.workspace = true
+
+[dependencies]
+anyhow.workspace = true
+clap.workspace = true
+open.workspace = true
+sb_core = { path = "../sb_core" }
+sb_server = { path = "../sb_server" }
+serde.workspace = true
+serde_json.workspace = true
+tao.workspace = true
+tokio.workspace = true
+tracing.workspace = true
+tracing-subscriber.workspace = true
+url.workspace = true
+wry.workspace = true
