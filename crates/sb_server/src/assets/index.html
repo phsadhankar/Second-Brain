@@ -1,0 +1,336 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Second Brain</title>
+  <link rel="stylesheet" href="/assets/style.css" />
+</head>
+<body>
+  <a href="#editor-title" class="skip-link">Skip to note editor</a>
+
+  <header class="topbar" role="banner">
+    <div class="brand-group">
+      <button type="button" id="toggle-sidebar-btn" class="icon-btn" aria-label="Toggle navigation sidebar" aria-expanded="true" title="Toggle sidebar">
+        ☰
+      </button>
+      <h1 class="brand-title">Second Brain</h1>
+      <span id="vault-stats" class="badge muted" aria-live="polite">Loading…</span>
+    </div>
+
+    <form id="search-form" class="search-box" role="search" aria-label="Search notes">
+      <label for="search-input" class="sr-only">Search note contents, titles, tags, and folders</label>
+      <input
+        id="search-input"
+        type="search"
+        placeholder="Search content, titles, #tags, folders… (Ctrl+K)"
+        autocomplete="off"
+      />
+      <button type="button" id="clear-search-btn" class="btn-ghost hidden" aria-label="Clear search">✕</button>
+    </form>
+
+    <div class="toolbar-actions">
+      <button type="button" id="new-note-btn" class="btn-primary" title="Create note (Ctrl+N)">+ Note</button>
+      <button type="button" id="daily-note-btn" class="btn-secondary" title="Open today's Daily Note (Ctrl+Shift+D)">Daily</button>
+      <button type="button" id="capture-btn" class="btn-secondary" title="Quick Capture (Ctrl+Shift+C)">Capture</button>
+      <button type="button" id="templates-btn" class="btn-secondary" title="Create from template">Templates</button>
+      <button type="button" id="graph-btn" class="btn-secondary" title="Knowledge Graph">Graph</button>
+      <button type="button" id="new-folder-btn" class="btn-secondary">+ Folder</button>
+      <button type="button" id="snapshots-btn" class="btn-ghost" title="Manage opt-in offline snapshots">Snapshots</button>
+      <button type="button" id="import-btn" class="btn-ghost">Import</button>
+      <button type="button" id="export-btn" class="btn-ghost">Export</button>
+      <button type="button" id="reindex-btn" class="btn-ghost" title="Rescan Markdown files on disk">Reindex</button>
+      <button type="button" id="theme-btn" class="btn-ghost" aria-label="Toggle color theme" title="Toggle light/dark theme">◐</button>
+    </div>
+  </header>
+
+  <div class="workspace-shell" id="workspace-shell">
+    <!-- Left Navigation Sidebar -->
+    <nav id="sidebar" class="sidebar" aria-label="Vault folders, tags, and notes">
+      <div id="active-filter-bar" class="filter-bar hidden" aria-live="polite">
+        <span id="active-filter-label"></span>
+        <button type="button" id="clear-filter-btn" class="btn-link">Clear</button>
+      </div>
+
+      <section class="sidebar-section" aria-labelledby="folders-heading">
+        <div class="section-header">
+          <h2 id="folders-heading">Folders</h2>
+          <button type="button" id="all-notes-btn" class="btn-link">All Notes</button>
+        </div>
+        <div id="folder-tree" class="folder-tree" role="tree" aria-label="Folder hierarchy"></div>
+      </section>
+
+      <section class="sidebar-section" aria-labelledby="tags-heading">
+        <div class="section-header">
+          <h2 id="tags-heading">Tags</h2>
+        </div>
+        <div id="tag-list" class="tag-cloud" role="list"></div>
+      </section>
+
+      <section class="sidebar-section notes-section" aria-labelledby="notes-heading">
+        <div class="section-header">
+          <h2 id="notes-heading">Notes</h2>
+          <span id="notes-count-badge" class="badge">0</span>
+        </div>
+        <ul id="note-list" class="note-list" role="listbox" aria-label="Matching notes"></ul>
+      </section>
+    </nav>
+
+    <!-- Center Editor / Live Preview Workspace -->
+    <main id="main-content" class="main-pane" tabindex="-1">
+      <div id="empty-state" class="empty-state">
+        <h2>Capture, organize, and connect your ideas</h2>
+        <p>Select a note on the left, open today's Daily Note, or create a new Markdown note.</p>
+        <div class="empty-actions">
+          <button type="button" id="empty-new-note-btn" class="btn-primary">Create Note</button>
+          <button type="button" id="empty-daily-btn" class="btn-secondary">Today's Daily Note</button>
+          <button type="button" id="empty-import-btn" class="btn-secondary">Import Markdown ZIP</button>
+        </div>
+        <p class="shortcut-hint">Shortcuts: <kbd>Ctrl+N</kbd> New Note · <kbd>Ctrl+Shift+D</kbd> Daily Note · <kbd>Ctrl+Shift+C</kbd> Capture · <kbd>Ctrl+K</kbd> Search · <kbd>Ctrl+E</kbd> View Mode · <kbd>Alt+M</kbd> Move</p>
+      </div>
+
+      <div id="editor-container" class="editor-container hidden">
+        <div class="note-header">
+          <div class="note-title-row">
+            <label for="editor-title" class="sr-only">Note title</label>
+            <input id="editor-title" type="text" class="title-input" placeholder="Untitled note" />
+            <button type="button" id="pin-note-btn" class="btn-ghost btn-sm" aria-pressed="false" title="Pin note to top">Pin</button>
+            <span id="save-status" class="save-status" aria-live="polite">Saved</span>
+          </div>
+
+          <div class="note-meta-row">
+            <div class="meta-group">
+              <span class="meta-label">Folder:</span>
+              <span id="note-folder-badge" class="badge">/</span>
+              <button type="button" id="move-note-btn" class="btn-ghost btn-sm" title="Move note to another folder (Alt+M)">Move</button>
+            </div>
+
+            <div class="meta-group tags-input-wrap">
+              <label for="editor-tags" class="meta-label">Tags:</label>
+              <input id="editor-tags" type="text" class="tags-input" placeholder="comma, separated, tags" />
+            </div>
+
+            <div class="meta-group view-tabs" role="tablist" aria-label="Editor view mode">
+              <button type="button" role="tab" id="tab-live" class="tab-btn active" data-mode="live" aria-selected="true" title="Obsidian-style Live Preview">Live</button>
+              <button type="button" role="tab" id="tab-source" class="tab-btn" data-mode="source" aria-selected="false" title="Raw Markdown source">Source</button>
+              <button type="button" role="tab" id="tab-split" class="tab-btn" data-mode="split" aria-selected="false" title="Side-by-side source and preview">Split</button>
+              <button type="button" role="tab" id="tab-reading" class="tab-btn" data-mode="reading" aria-selected="false" title="Read-only rendered preview">Reading</button>
+            </div>
+
+            <div class="meta-group">
+              <button type="button" id="save-note-btn" class="btn-primary btn-sm" title="Save note (Ctrl+S)">Save</button>
+              <button type="button" id="delete-note-btn" class="btn-danger btn-sm">Delete</button>
+            </div>
+          </div>
+
+          <div class="md-toolbar" role="toolbar" aria-label="Markdown formatting shortcuts">
+            <button type="button" class="fmt-btn" data-insert="# " title="Heading">H1</button>
+            <button type="button" class="fmt-btn" data-wrap="**" title="Bold">B</button>
+            <button type="button" class="fmt-btn" data-wrap="*" title="Italic">I</button>
+            <button type="button" class="fmt-btn" data-wrap="`" title="Inline code">Code</button>
+            <button type="button" class="fmt-btn" data-insert="[[Note Title]]" title="Insert Wiki Link">[[Link]]</button>
+            <button type="button" class="fmt-btn" data-insert="@[embed](https://)" title="Insert Web or Video Embed">@Embed</button>
+            <button type="button" class="fmt-btn" data-insert="- [ ] " title="Task item">Task</button>
+          </div>
+        </div>
+
+        <div id="panes-wrapper" class="panes-wrapper mode-live">
+          <!-- Obsidian-style Live Preview Hybrid Editor -->
+          <div id="live-editor-pane" class="live-editor-pane" role="region" aria-label="Live Markdown editor">
+            <div id="live-blocks" class="live-blocks markdown-body"></div>
+          </div>
+
+          <div class="editor-pane">
+            <label for="editor-body" class="sr-only">Markdown source content</label>
+            <textarea
+              id="editor-body"
+              class="markdown-textarea"
+              placeholder="Write in Markdown… Use [[Note Title]] for backlinks, #tags, or @[embed](https://...) for web & video previews."
+              spellcheck="true"
+            ></textarea>
+          </div>
+          <article id="note-preview" class="preview-pane markdown-body" aria-label="Rendered note preview"></article>
+        </div>
+      </div>
+    </main>
+
+    <!-- Right Connections & Embeds Inspector -->
+    <aside class="inspector" aria-label="Connections, backlinks, and embeds">
+      <section class="inspector-section" aria-labelledby="backlinks-heading">
+        <h2 id="backlinks-heading">Backlinks <span id="backlinks-count" class="badge">0</span></h2>
+        <ul id="backlinks-list" class="link-list"></ul>
+      </section>
+
+      <section class="inspector-section" aria-labelledby="outgoing-heading">
+        <h2 id="outgoing-heading">Outgoing Links <span id="outgoing-count" class="badge">0</span></h2>
+        <ul id="outgoing-list" class="link-list"></ul>
+      </section>
+
+      <section class="inspector-section" aria-labelledby="embeds-heading">
+        <div class="section-header">
+          <h2 id="embeds-heading">Web &amp; Video Embeds <span id="embeds-count" class="badge">0</span></h2>
+        </div>
+        <p class="inspector-note">Remote content is not cached locally unless you explicitly save a snapshot.</p>
+        <div id="embeds-list" class="embeds-list"></div>
+      </section>
+    </aside>
+  </div>
+
+  <!-- Autocomplete Popover for [[Wiki Links]] and #tags -->
+  <ul id="autocomplete-menu" class="autocomplete-menu hidden" role="listbox" aria-label="Link and tag suggestions"></ul>
+
+  <!-- Live status announcements -->
+  <div id="toast-region" class="toast-region" role="status" aria-live="polite"></div>
+
+  <!-- Dialog: Create Folder -->
+  <dialog id="folder-dialog" aria-labelledby="folder-dialog-title">
+    <form method="dialog" id="folder-form" class="modal-form">
+      <h2 id="folder-dialog-title">Create Nested Folder</h2>
+      <label for="folder-path-input">Folder path (e.g. <code>projects/rust</code>):</label>
+      <input id="folder-path-input" type="text" required placeholder="projects/rust" />
+      <div class="modal-actions">
+        <button type="button" class="btn-secondary modal-cancel">Cancel</button>
+        <button type="submit" class="btn-primary">Create Folder</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Dialog: Rename / Move Folder -->
+  <dialog id="rename-folder-dialog" aria-labelledby="rename-folder-title">
+    <form method="dialog" id="rename-folder-form" class="modal-form">
+      <h2 id="rename-folder-title">Rename / Move Folder</h2>
+      <label for="rename-folder-source">Current folder path:</label>
+      <input id="rename-folder-source" type="text" readonly />
+      <label for="rename-folder-target">New folder path:</label>
+      <input id="rename-folder-target" type="text" required placeholder="e.g. archive/2026" />
+      <div class="modal-actions">
+        <button type="button" class="btn-secondary modal-cancel">Cancel</button>
+        <button type="submit" class="btn-primary">Move / Rename</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Dialog: Move Note -->
+  <dialog id="move-dialog" aria-labelledby="move-dialog-title">
+    <form method="dialog" id="move-form" class="modal-form">
+      <h2 id="move-dialog-title">Move Note to Folder</h2>
+      <label for="move-folder-select">Choose existing folder:</label>
+      <select id="move-folder-select"></select>
+      <label for="move-folder-custom">Or enter a new nested folder path (leave blank for root):</label>
+      <input id="move-folder-custom" type="text" placeholder="e.g. archive/2026" />
+      <div class="modal-actions">
+        <button type="button" class="btn-secondary modal-cancel">Cancel</button>
+        <button type="submit" class="btn-primary">Move Note</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Dialog: Quick Capture -->
+  <dialog id="capture-dialog" aria-labelledby="capture-dialog-title">
+    <form method="dialog" id="capture-form" class="modal-form">
+      <h2 id="capture-dialog-title">Quick Capture</h2>
+      <label for="capture-text-input">Thought, task, or <code>[[Note Link]]</code>:</label>
+      <textarea id="capture-text-input" rows="3" required placeholder="Capture a quick note…"></textarea>
+      <label for="capture-target-select">Append to:</label>
+      <select id="capture-target-select">
+        <option value="daily">Today's Daily Note</option>
+        <option value="inbox">Inbox (inbox.md)</option>
+      </select>
+      <div class="modal-actions">
+        <button type="button" class="btn-secondary modal-cancel">Cancel</button>
+        <button type="submit" class="btn-primary">Capture</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Dialog: Templates -->
+  <dialog id="templates-dialog" aria-labelledby="templates-dialog-title">
+    <form method="dialog" id="templates-form" class="modal-form">
+      <h2 id="templates-dialog-title">Create Note from Template</h2>
+      <p class="small-text muted">Any note stored inside the <code>templates/</code> folder appears here. Supports <code>{{title}}</code> and <code>{{date}}</code>.</p>
+      <label for="template-select">Template:</label>
+      <select id="template-select"></select>
+      <label for="template-note-title">New note title:</label>
+      <input id="template-note-title" type="text" required placeholder="e.g. Project Kickoff" />
+      <label for="template-note-folder">Destination folder (blank for root):</label>
+      <input id="template-note-folder" type="text" placeholder="e.g. projects" />
+      <div class="modal-actions">
+        <button type="button" id="create-sample-template-btn" class="btn-ghost">Create Starter Template</button>
+        <button type="button" class="btn-secondary modal-cancel">Cancel</button>
+        <button type="submit" class="btn-primary">Create Note</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Dialog: Knowledge Graph -->
+  <dialog id="graph-dialog" class="wide-dialog" aria-labelledby="graph-dialog-title">
+    <div class="remote-dialog-header">
+      <div>
+        <h2 id="graph-dialog-title">Knowledge Graph</h2>
+        <span id="graph-stats" class="muted small-text"></span>
+      </div>
+      <div class="remote-dialog-actions">
+        <label class="small-text"><input type="checkbox" id="graph-filter-active-chk" /> Filter by active folder/tag</label>
+        <button type="button" class="btn-secondary btn-sm modal-cancel">Close</button>
+      </div>
+    </div>
+    <div class="graph-layout">
+      <svg id="graph-svg" class="graph-svg" viewBox="0 0 720 440" role="img" aria-label="Note link graph"></svg>
+      <div class="graph-table-wrap">
+        <h3>Accessible Connections Index</h3>
+        <ul id="graph-list" class="link-list"></ul>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- Dialog: Saved Offline Snapshots -->
+  <dialog id="snapshots-dialog" class="wide-dialog" aria-labelledby="snapshots-dialog-title">
+    <div class="remote-dialog-header">
+      <div>
+        <h2 id="snapshots-dialog-title">Saved Offline Snapshots</h2>
+        <span class="muted small-text">Only pages you explicitly chose to save are stored under <code>.second-brain/snapshots/</code>.</span>
+      </div>
+      <button type="button" class="btn-secondary btn-sm modal-cancel">Close</button>
+    </div>
+    <div id="snapshots-list" class="snapshots-list"></div>
+    <iframe id="snapshot-viewer-frame" class="snapshot-viewer hidden" sandbox="" title="Saved snapshot preview"></iframe>
+  </dialog>
+
+  <!-- Dialog: Import ZIP -->
+  <dialog id="import-dialog" aria-labelledby="import-dialog-title">
+    <form method="dialog" id="import-form" class="modal-form">
+      <h2 id="import-dialog-title">Import Open Vault (.zip)</h2>
+      <label for="import-file-input">Select a ZIP containing Markdown files:</label>
+      <input id="import-file-input" type="file" accept=".zip,application/zip" required />
+      <label for="import-policy-select">If a file path already exists:</label>
+      <select id="import-policy-select">
+        <option value="keep_both">Keep both (rename imported copy)</option>
+        <option value="overwrite">Overwrite existing note</option>
+        <option value="skip_existing">Skip existing note</option>
+      </select>
+      <div class="modal-actions">
+        <button type="button" class="btn-secondary modal-cancel">Cancel</button>
+        <button type="submit" class="btn-primary">Import</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Dialog: In-App Remote Web / Video Viewer -->
+  <dialog id="remote-dialog" class="remote-dialog" aria-labelledby="remote-dialog-title">
+    <div class="remote-dialog-header">
+      <div>
+        <h2 id="remote-dialog-title">Remote Viewer</h2>
+        <span id="remote-dialog-url" class="muted small-text"></span>
+      </div>
+      <div class="remote-dialog-actions">
+        <button type="button" id="remote-dialog-system-btn" class="btn-primary btn-sm">Open in System Browser</button>
+        <button type="button" id="remote-dialog-close-btn" class="btn-secondary btn-sm">Close</button>
+      </div>
+    </div>
+    <div id="remote-dialog-warning" class="warning-banner hidden" role="alert"></div>
+    <div id="remote-dialog-frame-wrap" class="remote-frame-wrap"></div>
+  </dialog>
+
+  <script src="/assets/app.js"></script>
+</body>
+</html>
